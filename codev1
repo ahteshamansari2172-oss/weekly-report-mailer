@@ -1,0 +1,884 @@
+
+# Generate Rank 10 — Weekly Report Mailer — Complete GAS Code
+
+code = r'''/**
+ * RANK 10 — WEEKLY REPORT MAILER
+ * Self-Generating • Double Error-Proof • Production Ready
+ * Aggregates data from multiple sheets, embeds charts, sends branded HTML emails
+ */
+
+const CONFIG = {
+  REPORT: {
+    TITLE: "Weekly Performance Report",
+    SUBJECT_PREFIX: "[WEEKLY REPORT]",
+    SCHEDULE_DAY: ScriptApp.WeekDay.FRIDAY,
+    SCHEDULE_HOUR: 17,
+    SCHEDULE_MINUTE: 0,
+    TIMEZONE: Session.getScriptTimeZone(),
+    COMPANY_NAME: "Your Company",
+    LOGO_URL: "",
+    SENDER_NAME: "Automated Reports",
+    SENDER_EMAIL: "",
+    FOOTER: "This is an automated report. For questions, contact your manager."
+  },
+  
+  // Data sources to aggregate (sheet names and their report sections)
+  DATA_SOURCES: [
+    { sheet: "Sales", section: "📊 Sales Performance", metrics: ["Total Revenue", "Units Sold", "Avg Order Value", "Conversion Rate"], chart: true },
+    { sheet: "Marketing", section: "📈 Marketing Metrics", metrics: ["Impressions", "Clicks", "CTR", "Cost Per Click"], chart: true },
+    { sheet: "Support", section: "🎧 Support Stats", metrics: ["Tickets Resolved", "Avg Response Time", "CSAT Score", "Escalations"], chart: false }
+  ],
+  
+  // Recipient groups
+  RECIPIENTS: {
+    MANAGERS: ["manager1@company.com", "manager2@company.com"],
+    TEAM: ["team@company.com"],
+    EXECUTIVES: ["ceo@company.com"]
+  },
+  
+  // Threshold alerts
+  ALERTS: {
+    MIN_REVENUE: 10000,
+    MAX_RESPONSE_TIME: 24,
+    MIN_CSAT: 4.0
+  },
+  
+  // Report sections
+  SECTIONS: {
+    EXECUTIVE_SUMMARY: true,
+    KEY_METRICS: true,
+    CHARTS: true,
+    DETAILED_BREAKDOWN: true,
+    WEEK_OVER_WEEK: true,
+    ALERTS: true,
+    ACTION_ITEMS: true
+  }
+};
+
+function initializeReportMailer() {
+  try {
+    var ss = getOrCreateSpreadsheet();
+    if (!ss) throw new Error("Failed to create or access spreadsheet");
+    
+    buildSettingsSheet(ss);
+    buildDataSourcesSheet(ss);
+    buildRecipientsSheet(ss);
+    buildReportLogSheet(ss);
+    buildTemplatesSheet(ss);
+    buildAnalyticsSheet(ss);
+    
+    createSampleData(ss);
+    applyGlobalFormatting(ss);
+    createReportMenu();
+    
+    SpreadsheetApp.getUi().alert(
+      "✅ Weekly Report Mailer Initialized!",
+      "Your system is ready.\n\nUse the 'Report' menu to:\n• Send test report\n• Schedule weekly automation\n• Configure recipients\n\nSheets created:\n1. ⚙️ Settings — Configuration\n2. 📊 Data Sources — Source sheet configs\n3. 👥 Recipients — Email distribution lists\n4. 📋 Report Log — Delivery history\n5. 📝 Templates — Email templates\n6. 📈 Analytics — Report performance",
+      SpreadsheetApp.getUi().ButtonSet.OK
+    );
+  } catch (error) { handleError("initializeReportMailer", error); }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// SHEET BUILDERS
+// ═══════════════════════════════════════════════════════════════════════════════
+
+function buildSettingsSheet(ss) {
+  try {
+    var sheet = getOrCreateSheet(ss, "⚙️ Settings", true);
+    if (!sheet) return;
+    sheet.clear();
+    
+    var settings = [
+      ["=== REPORT CONFIGURATION ===", "", ""],
+      ["Report Title", CONFIG.REPORT.TITLE, ""],
+      ["Subject Prefix", CONFIG.REPORT.SUBJECT_PREFIX, ""],
+      ["Company Name", CONFIG.REPORT.COMPANY_NAME, ""],
+      ["Sender Name", CONFIG.REPORT.SENDER_NAME, ""],
+      ["Sender Email", CONFIG.REPORT.SENDER_EMAIL, "Leave blank to use script owner"],
+      ["Timezone", CONFIG.REPORT.TIMEZONE, ""],
+      ["Footer Text", CONFIG.REPORT.FOOTER, ""],
+      ["", "", ""],
+      ["=== SCHEDULE ===", "", ""],
+      ["Day of Week", "Friday", "Monday, Tuesday, Wednesday, Thursday, Friday"],
+      ["Hour (24h)", CONFIG.REPORT.SCHEDULE_HOUR, "0-23"],
+      ["Minute", CONFIG.REPORT.SCHEDULE_MINUTE, "0-59"],
+      ["", "", ""],
+      ["=== ALERT THRESHOLDS ===", "", ""],
+      ["Min Revenue", CONFIG.ALERTS.MIN_REVENUE, "Alert if below"],
+      ["Max Response Time (hrs)", CONFIG.ALERTS.MAX_RESPONSE_TIME, "Alert if above"],
+      ["Min CSAT Score", CONFIG.ALERTS.MIN_CSAT, "Alert if below"],
+      ["", "", ""],
+      ["=== SECTION TOGGLES ===", "", ""],
+      ["Executive Summary", "Yes", "Yes/No"],
+      ["Key Metrics", "Yes", "Yes/No"],
+      ["Charts", "Yes", "Yes/No"],
+      ["Detailed Breakdown", "Yes", "Yes/No"],
+      ["Week-over-Week", "Yes", "Yes/No"],
+      ["Alerts", "Yes", "Yes/No"],
+      ["Action Items", "Yes", "Yes/No"]
+    ];
+    
+    sheet.getRange(1, 1, settings.length, 3).setValues(settings);
+    formatHeaderRow(sheet, 1, 3, "#4285F4");
+    formatHeaderRow(sheet, 10, 3, "#34A853");
+    formatHeaderRow(sheet, 15, 3, "#EA4335");
+    formatHeaderRow(sheet, 20, 3, "#FBBC04");
+    
+    sheet.setColumnWidth(1, 250); sheet.setColumnWidth(2, 200); sheet.setColumnWidth(3, 300);
+    sheet.setHiddenGridlines(true);
+    
+    var protection = sheet.protect().setDescription("Settings Protection");
+    var editors = protection.getEditors();
+    for (var i = 0; i < editors.length; i++) protection.removeEditor(editors[i]);
+  } catch (error) { handleError("buildSettingsSheet", error); }
+}
+
+function buildDataSourcesSheet(ss) {
+  try {
+    var sheet = getOrCreateSheet(ss, "📊 Data Sources", false);
+    if (!sheet) return;
+    sheet.clear();
+    
+    var headers = ["Source ID", "Sheet Name", "Section Title", "Metric 1", "Metric 2", "Metric 3", "Metric 4", "Include Chart", "Active", "Last Updated"];
+    var headerRange = sheet.getRange(1, 1, 1, headers.length);
+    headerRange.setValues([headers]);
+    headerRange.setBackground("#34A853").setFontColor("#FFFFFF").setFontWeight("bold").setFontSize(11).setHorizontalAlignment("center");
+    sheet.setFrozenRows(1);
+    
+    var widths = [80, 150, 200, 120, 120, 120, 120, 100, 80, 120];
+    for (var i = 0; i < widths.length; i++) sheet.setColumnWidth(i + 1, widths[i]);
+    
+    var sampleData = [
+      ["DS001", "Sales", "📊 Sales Performance", "Total Revenue", "Units Sold", "Avg Order Value", "Conversion Rate", "Yes", "Yes", "=TODAY()"],
+      ["DS002", "Marketing", "📈 Marketing Metrics", "Impressions", "Clicks", "CTR", "Cost Per Click", "Yes", "Yes", "=TODAY()"],
+      ["DS003", "Support", "🎧 Support Stats", "Tickets Resolved", "Avg Response Time", "CSAT Score", "Escalations", "No", "Yes", "=TODAY()"],
+      ["DS004", "Finance", "💰 Financial Summary", "Total Expenses", "Net Profit", "Cash Flow", "Burn Rate", "Yes", "Yes", "=TODAY()"]
+    ];
+    
+    sheet.getRange(2, 1, sampleData.length, headers.length).setValues(sampleData).setFontStyle("italic").setFontColor("#666666");
+    
+    var yesNoRule = SpreadsheetApp.newDataValidation().requireValueInList(["Yes", "No"], true).setAllowInvalid(false).build();
+    sheet.getRange(2, 8, 1000, 1).setDataValidation(yesNoRule);
+    sheet.getRange(2, 9, 1000, 1).setDataValidation(yesNoRule);
+    sheet.getRange(2, 10, 1000, 1).setNumberFormat("yyyy-mm-dd");
+    
+    sheet.getRange(1, 1, 1, headers.length).createFilter();
+    applyAlternatingRows(sheet, headers.length);
+  } catch (error) { handleError("buildDataSourcesSheet", error); }
+}
+
+function buildRecipientsSheet(ss) {
+  try {
+    var sheet = getOrCreateSheet(ss, "👥 Recipients", false);
+    if (!sheet) return;
+    sheet.clear();
+    
+    var headers = ["Group", "Email", "Name", "Role", "Report Type", "Active", "Added Date"];
+    var headerRange = sheet.getRange(1, 1, 1, headers.length);
+    headerRange.setValues([headers]);
+    headerRange.setBackground("#FBBC04").setFontColor("#FFFFFF").setFontWeight("bold").setFontSize(11).setHorizontalAlignment("center");
+    sheet.setFrozenRows(1);
+    
+    var widths = [120, 250, 150, 120, 120, 80, 120];
+    for (var i = 0; i < widths.length; i++) sheet.setColumnWidth(i + 1, widths[i]);
+    
+    var sampleData = [
+      ["Managers", "manager1@company.com", "Alice Johnson", "Sales Manager", "Full", "Yes", "=TODAY()-30"],
+      ["Managers", "manager2@company.com", "Bob Smith", "Marketing Manager", "Full", "Yes", "=TODAY()-30"],
+      ["Team", "team@company.com", "Sales Team", "Team", "Summary", "Yes", "=TODAY()-30"],
+      ["Executives", "ceo@company.com", "CEO", "Executive", "Executive", "Yes", "=TODAY()-30"],
+      ["Team", "dev@company.com", "Dev Team", "Team", "Summary", "Yes", "=TODAY()-15"]
+    ];
+    
+    sheet.getRange(2, 1, sampleData.length, headers.length).setValues(sampleData).setFontStyle("italic").setFontColor("#666666");
+    
+    var groupRule = SpreadsheetApp.newDataValidation().requireValueInList(["Managers", "Team", "Executives", "Custom"], true).setAllowInvalid(false).build();
+    sheet.getRange(2, 1, 1000, 1).setDataValidation(groupRule);
+    
+    var typeRule = SpreadsheetApp.newDataValidation().requireValueInList(["Full", "Summary", "Executive", "Custom"], true).setAllowInvalid(false).build();
+    sheet.getRange(2, 5, 1000, 1).setDataValidation(typeRule);
+    
+    var yesNoRule = SpreadsheetApp.newDataValidation().requireValueInList(["Yes", "No"], true).setAllowInvalid(false).build();
+    sheet.getRange(2, 6, 1000, 1).setDataValidation(yesNoRule);
+    
+    sheet.getRange(2, 7, 1000, 1).setNumberFormat("yyyy-mm-dd");
+    sheet.getRange(1, 1, 1, headers.length).createFilter();
+    applyAlternatingRows(sheet, headers.length);
+  } catch (error) { handleError("buildRecipientsSheet", error); }
+}
+
+function buildReportLogSheet(ss) {
+  try {
+    var sheet = getOrCreateSheet(ss, "📋 Report Log", false);
+    if (!sheet) return;
+    sheet.clear();
+    
+    var headers = ["Report ID", "Date Sent", "Recipients", "Status", "Data Sources", "Charts Included", "Errors", "Delivery Time (ms)", "Subject"];
+    var headerRange = sheet.getRange(1, 1, 1, headers.length);
+    headerRange.setValues([headers]);
+    headerRange.setBackground("#4285F4").setFontColor("#FFFFFF").setFontWeight("bold").setFontSize(11).setHorizontalAlignment("center");
+    sheet.setFrozenRows(1);
+    
+    var widths = [100, 150, 200, 100, 150, 120, 200, 120, 300];
+    for (var i = 0; i < widths.length; i++) sheet.setColumnWidth(i + 1, widths[i]);
+    
+    var sampleData = [
+      ["R001", "=TODAY()-7", "5 recipients", "Sent", "Sales, Marketing", "Yes", "None", "2450", "[WEEKLY REPORT] Weekly Performance Report — Week 23"],
+      ["R002", "=TODAY()-14", "5 recipients", "Sent", "Sales, Marketing, Support", "Yes", "None", "3120", "[WEEKLY REPORT] Weekly Performance Report — Week 22"],
+      ["R003", "=TODAY()-21", "4 recipients", "Partial", "Sales", "Yes", "1 bounce", "1890", "[WEEKLY REPORT] Weekly Performance Report — Week 21"]
+    ];
+    
+    sheet.getRange(2, 1, sampleData.length, headers.length).setValues(sampleData).setFontStyle("italic").setFontColor("#666666");
+    
+    var statusRule = SpreadsheetApp.newDataValidation().requireValueInList(["Sent", "Partial", "Failed", "Test"], true).setAllowInvalid(false).build();
+    sheet.getRange(2, 4, 1000, 1).setDataValidation(statusRule);
+    
+    sheet.getRange(2, 2, 1000, 1).setNumberFormat("yyyy-mm-dd hh:mm");
+    sheet.getRange(1, 1, 1, headers.length).createFilter();
+    applyAlternatingRows(sheet, headers.length);
+  } catch (error) { handleError("buildReportLogSheet", error); }
+}
+
+function buildTemplatesSheet(ss) {
+  try {
+    var sheet = getOrCreateSheet(ss, "📝 Templates", false);
+    if (!sheet) return;
+    sheet.clear();
+    
+    var headers = ["Template Name", "Subject Template", "Body Template", "HTML Header", "HTML Footer", "Active"];
+    var headerRange = sheet.getRange(1, 1, 1, headers.length);
+    headerRange.setValues([headers]);
+    headerRange.setBackground("#EA4335").setFontColor("#FFFFFF").setFontWeight("bold").setFontSize(11).setHorizontalAlignment("center");
+    sheet.setFrozenRows(1);
+    
+    var widths = [150, 300, 400, 300, 300, 80];
+    for (var i = 0; i < widths.length; i++) sheet.setColumnWidth(i + 1, widths[i]);
+    
+    var htmlHeader = '<!DOCTYPE html><html><head><style>body{font-family:Roboto,Arial,sans-serif;color:#333;max-width:800px;margin:0 auto;padding:20px;}h1{color:#4285F4;border-bottom:3px solid #4285F4;padding-bottom:10px;}h2{color:#34A853;border-left:4px solid #34A853;padding-left:10px;margin-top:30px;}table{border-collapse:collapse;width:100%;margin:15px 0;}th{background:#4285F4;color:white;padding:10px;text-align:left;}td{padding:8px;border-bottom:1px solid #ddd;}tr:nth-child(even){background:#f8f9fa;}.metric-card{background:#E8F0FE;border-radius:8px;padding:15px;margin:10px 0;display:inline-block;min-width:150px;}.metric-value{font-size:24px;font-weight:bold;color:#4285F4;}.metric-label{font-size:12px;color:#666;text-transform:uppercase;}.alert-box{background:#FCE8E6;border-left:4px solid #EA4335;padding:15px;margin:15px 0;border-radius:4px;}.success-box{background:#E6F4EA;border-left:4px solid #34A853;padding:15px;margin:15px 0;border-radius:4px;}.footer{margin-top:40px;padding-top:20px;border-top:1px solid #ddd;font-size:12px;color:#666;text-align:center;}</style></head><body>';
+    
+    var htmlFooter = '<div class="footer">{{FOOTER}}<br>Generated on {{DATE}} | Report ID: {{REPORT_ID}}</div></body></html>';
+    
+    var sampleData = [
+      ["Default", "[WEEKLY REPORT] {{TITLE}} — Week {{WEEK_NUMBER}}", "Please find the weekly report below.\n\n{{EXECUTIVE_SUMMARY}}\n\n{{KEY_METRICS}}\n\n{{CHARTS}}\n\n{{DETAILED_BREAKDOWN}}\n\n{{ALERTS}}\n\n{{ACTION_ITEMS}}", htmlHeader, htmlFooter, "Yes"],
+      ["Executive", "[EXECUTIVE BRIEF] {{TITLE}} — Week {{WEEK_NUMBER}}", "Executive summary for Week {{WEEK_NUMBER}}:\n\n{{EXECUTIVE_SUMMARY}}\n\n{{KEY_METRICS}}", htmlHeader, htmlFooter, "Yes"],
+      ["Summary Only", "[SUMMARY] {{TITLE}} — Week {{WEEK_NUMBER}}", "Quick summary:\n\n{{KEY_METRICS}}", htmlHeader, htmlFooter, "Yes"]
+    ];
+    
+    sheet.getRange(2, 1, sampleData.length, headers.length).setValues(sampleData).setFontStyle("italic").setFontColor("#666666");
+    
+    var yesNoRule = SpreadsheetApp.newDataValidation().requireValueInList(["Yes", "No"], true).setAllowInvalid(false).build();
+    sheet.getRange(2, 6, 1000, 1).setDataValidation(yesNoRule);
+    
+    sheet.getRange(1, 1, 1, headers.length).createFilter();
+    applyAlternatingRows(sheet, headers.length);
+  } catch (error) { handleError("buildTemplatesSheet", error); }
+}
+
+function buildAnalyticsSheet(ss) {
+  try {
+    var sheet = getOrCreateSheet(ss, "📈 Analytics", false);
+    if (!sheet) return;
+    sheet.clear();
+    
+    sheet.getRange(1, 1).setValue("📈 REPORT MAILER ANALYTICS");
+    sheet.getRange(1, 1).setFontSize(16).setFontWeight("bold").setFontColor("#4285F4");
+    sheet.getRange(1, 1, 1, 6).merge();
+    
+    var row = 3;
+    sheet.getRange(row, 1).setValue("═══ DELIVERY PERFORMANCE ═══");
+    sheet.getRange(row, 1).setFontWeight("bold").setFontSize(12).setFontColor("#34A853");
+    sheet.getRange(row, 1, 1, 4).merge();
+    
+    row++;
+    var overviewHeaders = ["Metric", "Count", "Percentage", ""];
+    sheet.getRange(row, 1, 1, 4).setValues([overviewHeaders]);
+    sheet.getRange(row, 1, 1, 4).setBackground("#E8F0FE").setFontWeight("bold");
+    
+    row++;
+    var overviewData = [
+      ["Total Reports Sent", '=COUNTA(\'📋 Report Log\'!A2:A)', "", ""],
+      ["Successful Deliveries", '=COUNTIF(\'📋 Report Log\'!D2:D,"Sent")', '=IFERROR(B6/B5*100,0)&"%"', ""],
+      ["Partial Deliveries", '=COUNTIF(\'📋 Report Log\'!D2:D,"Partial")', '=IFERROR(B7/B5*100,0)&"%"', ""],
+      ["Failed Deliveries", '=COUNTIF(\'📋 Report Log\'!D2:D,"Failed")', '=IFERROR(B8/B5*100,0)&"%"', ""],
+      ["Avg Delivery Time (ms)", '=IFERROR(AVERAGE(\'📋 Report Log\'!H2:H),0)', "", ""]
+    ];
+    sheet.getRange(row, 1, overviewData.length, 4).setValues(overviewData);
+    
+    row = row + overviewData.length + 2;
+    sheet.getRange(row, 1).setValue("═══ RECIPIENT BREAKDOWN ═══");
+    sheet.getRange(row, 1).setFontWeight("bold").setFontSize(12).setFontColor("#FBBC04");
+    sheet.getRange(row, 1, 1, 4).merge();
+    
+    row++;
+    var groupHeaders = ["Group", "Active Recipients", "Report Type", ""];
+    sheet.getRange(row, 1, 1, 4).setValues([groupHeaders]);
+    sheet.getRange(row, 1, 1, 4).setBackground("#FFF9E6").setFontWeight("bold");
+    
+    row++;
+    var groups = ["Managers", "Team", "Executives", "Custom"];
+    var groupData = [];
+    for (var i = 0; i < groups.length; i++) {
+      var count = '=COUNTIFS(\'👥 Recipients\'!A2:A,"' + groups[i] + '",\'👥 Recipients\'!F2:F,"Yes")';
+      groupData.push([groups[i], count, "", ""]);
+    }
+    sheet.getRange(row, 1, groupData.length, 4).setValues(groupData);
+    
+    row = row + groupData.length + 2;
+    sheet.getRange(row, 1).setValue("═══ RECENT ACTIVITY ═══");
+    sheet.getRange(row, 1).setFontWeight("bold").setFontSize(12).setFontColor("#EA4335");
+    sheet.getRange(row, 1, 1, 4).merge();
+    
+    row++;
+    sheet.getRange(row, 1).setValue('=IFERROR(QUERY(\'📋 Report Log\'!A2:I, "SELECT A, B, D, E ORDER BY B DESC LIMIT 10"), "No reports sent yet")');
+    
+    sheet.setColumnWidth(1, 200); sheet.setColumnWidth(2, 120); sheet.setColumnWidth(3, 120); sheet.setColumnWidth(4, 150);
+    sheet.setHiddenGridlines(true);
+  } catch (error) { handleError("buildAnalyticsSheet", error); }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// SAMPLE DATA CREATION
+// ═══════════════════════════════════════════════════════════════════════════════
+
+function createSampleData(ss) {
+  try {
+    // Create Sales sheet
+    var salesSheet = getOrCreateSheet(ss, "Sales", false);
+    if (salesSheet) {
+      salesSheet.clear();
+      var salesHeaders = ["Date", "Product", "Revenue", "Units", "Region", "Sales Rep"];
+      salesSheet.getRange(1, 1, 1, salesHeaders.length).setValues([salesHeaders]);
+      salesSheet.getRange(1, 1, 1, salesHeaders.length).setBackground("#4285F4").setFontColor("#FFFFFF").setFontWeight("bold");
+      var salesData = [];
+      for (var i = 0; i < 20; i++) {
+        var date = new Date();
+        date.setDate(date.getDate() - Math.floor(Math.random() * 7));
+        salesData.push([date, "Product " + (i % 5 + 1), Math.floor(Math.random() * 5000) + 1000, Math.floor(Math.random() * 50) + 10, ["North", "South", "East", "West"][i % 4], "Rep " + (i % 3 + 1)]);
+      }
+      salesSheet.getRange(2, 1, salesData.length, salesHeaders.length).setValues(salesData);
+    }
+    
+    // Create Marketing sheet
+    var marketingSheet = getOrCreateSheet(ss, "Marketing", false);
+    if (marketingSheet) {
+      marketingSheet.clear();
+      var marketingHeaders = ["Date", "Campaign", "Impressions", "Clicks", "Spend", "Channel"];
+      marketingSheet.getRange(1, 1, 1, marketingHeaders.length).setValues([marketingHeaders]);
+      marketingSheet.getRange(1, 1, 1, marketingHeaders.length).setBackground("#34A853").setFontColor("#FFFFFF").setFontWeight("bold");
+      var marketingData = [];
+      for (var j = 0; j < 15; j++) {
+        var date2 = new Date();
+        date2.setDate(date2.getDate() - Math.floor(Math.random() * 7));
+        var impressions = Math.floor(Math.random() * 50000) + 10000;
+        var clicks = Math.floor(impressions * (Math.random() * 0.05 + 0.01));
+        marketingData.push([date2, "Campaign " + (j % 4 + 1), impressions, clicks, Math.floor(Math.random() * 1000) + 200, ["Google", "Meta", "LinkedIn", "Email"][j % 4]]);
+      }
+      marketingSheet.getRange(2, 1, marketingData.length, marketingHeaders.length).setValues(marketingData);
+    }
+    
+    // Create Support sheet
+    var supportSheet = getOrCreateSheet(ss, "Support", false);
+    if (supportSheet) {
+      supportSheet.clear();
+      var supportHeaders = ["Date", "Ticket ID", "Issue Type", "Resolved", "Response Time (hrs)", "CSAT", "Escalated"];
+      supportSheet.getRange(1, 1, 1, supportHeaders.length).setValues([supportHeaders]);
+      supportSheet.getRange(1, 1, 1, supportHeaders.length).setBackground("#FBBC04").setFontColor("#FFFFFF").setFontWeight("bold");
+      var supportData = [];
+      for (var k = 0; k < 25; k++) {
+        var date3 = new Date();
+        date3.setDate(date3.getDate() - Math.floor(Math.random() * 7));
+        supportData.push([date3, "TKT-" + (1000 + k), ["Bug", "Feature", "Billing", "General"][k % 4], ["Yes", "No"][k % 2], Math.floor(Math.random() * 20) + 1, (Math.random() * 2 + 3).toFixed(1), ["Yes", "No"][k % 3 === 0 ? 0 : 1]]);
+      }
+      supportSheet.getRange(2, 1, supportData.length, supportHeaders.length).setValues(supportData);
+    }
+  } catch (error) { handleError("createSampleData", error); }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// CORE REPORT GENERATION
+// ═══════════════════════════════════════════════════════════════════════════════
+
+function sendWeeklyReport() {
+  try {
+    var startTime = new Date().getTime();
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var settingsSheet = ss.getSheetByName("⚙️ Settings");
+    var recipientsSheet = ss.getSheetByName("👥 Recipients");
+    var dataSourcesSheet = ss.getSheetByName("📊 Data Sources");
+    var templatesSheet = ss.getSheetByName("📝 Templates");
+    var logSheet = ss.getSheetByName("📋 Report Log");
+    
+    if (!settingsSheet || !recipientsSheet || !dataSourcesSheet || !templatesSheet || !logSheet) {
+      throw new Error("Required sheets not found. Run initializeReportMailer() first.");
+    }
+    
+    // Get active recipients
+    var lastRecipientRow = recipientsSheet.getLastRow();
+    if (lastRecipientRow < 2) { throw new Error("No recipients configured."); }
+    
+    var recipientData = recipientsSheet.getRange(2, 1, lastRecipientRow - 1, 7).getValues();
+    var activeRecipients = [];
+    for (var i = 0; i < recipientData.length; i++) {
+      if (recipientData[i][5] === "Yes") {
+        activeRecipients.push({
+          group: recipientData[i][0],
+          email: recipientData[i][1],
+          name: recipientData[i][2],
+          role: recipientData[i][3],
+          reportType: recipientData[i][4]
+        });
+      }
+    }
+    
+    if (activeRecipients.length === 0) { throw new Error("No active recipients found."); }
+    
+    // Get active data sources
+    var lastSourceRow = dataSourcesSheet.getLastRow();
+    var sourceData = dataSourcesSheet.getRange(2, 1, lastSourceRow - 1, 10).getValues();
+    var activeSources = [];
+    for (var j = 0; j < sourceData.length; j++) {
+      if (sourceData[j][8] === "Yes") {
+        activeSources.push({
+          id: sourceData[j][0],
+          sheetName: sourceData[j][1],
+          sectionTitle: sourceData[j][2],
+          metrics: [sourceData[j][3], sourceData[j][4], sourceData[j][5], sourceData[j][6]],
+          includeChart: sourceData[j][7] === "Yes"
+        });
+      }
+    }
+    
+    // Generate report content
+    var reportDate = new Date();
+    var weekNumber = getWeekNumber(reportDate);
+    var reportId = "R" + String(logSheet.getLastRow()).padStart(3, '0');
+    
+    var executiveSummary = generateExecutiveSummary(ss, activeSources);
+    var keyMetrics = generateKeyMetrics(ss, activeSources);
+    var chartsHtml = generateChartsHtml(ss, activeSources);
+    var detailedBreakdown = generateDetailedBreakdown(ss, activeSources);
+    var alertsHtml = generateAlerts(ss, activeSources);
+    var actionItems = generateActionItems(ss, activeSources);
+    
+    // Get template
+    var templateData = templatesSheet.getRange(2, 1, 1, 6).getValues()[0];
+    var subjectTemplate = templateData[1];
+    var bodyTemplate = templateData[2];
+    var htmlHeader = templateData[3];
+    var htmlFooter = templateData[4];
+    
+    // Build email subject
+    var subject = subjectTemplate
+      .replace(/\{\{TITLE\}\}/g, CONFIG.REPORT.TITLE)
+      .replace(/\{\{WEEK_NUMBER\}\}/g, weekNumber)
+      .replace(/\{\{DATE\}\}/g, Utilities.formatDate(reportDate, CONFIG.REPORT.TIMEZONE, "MMM dd, yyyy"));
+    
+    // Build email body
+    var emailBody = bodyTemplate
+      .replace(/\{\{EXECUTIVE_SUMMARY\}\}/g, executiveSummary)
+      .replace(/\{\{KEY_METRICS\}\}/g, keyMetrics)
+      .replace(/\{\{CHARTS\}\}/g, chartsHtml)
+      .replace(/\{\{DETAILED_BREAKDOWN\}\}/g, detailedBreakdown)
+      .replace(/\{\{ALERTS\}\}/g, alertsHtml)
+      .replace(/\{\{ACTION_ITEMS\}\}/g, actionItems)
+      .replace(/\{\{DATE\}\}/g, Utilities.formatDate(reportDate, CONFIG.REPORT.TIMEZONE, "MMM dd, yyyy"))
+      .replace(/\{\{WEEK_NUMBER\}\}/g, weekNumber)
+      .replace(/\{\{REPORT_ID\}\}/g, reportId);
+    
+    // Build full HTML
+    var fullHtml = htmlHeader + emailBody + htmlFooter
+      .replace(/\{\{FOOTER\}\}/g, CONFIG.REPORT.FOOTER)
+      .replace(/\{\{DATE\}\}/g, Utilities.formatDate(reportDate, CONFIG.REPORT.TIMEZONE, "MMM dd, yyyy"))
+      .replace(/\{\{REPORT_ID\}\}/g, reportId);
+    
+    // Send to recipients
+    var successCount = 0;
+    var failCount = 0;
+    var errorMessages = [];
+    
+    for (var r = 0; r < activeRecipients.length; r++) {
+      try {
+        var recipient = activeRecipients[r];
+        var personalizedHtml = fullHtml.replace(/\{\{RECIPIENT_NAME\}\}/g, recipient.name);
+        
+        MailApp.sendEmail({
+          to: recipient.email,
+          subject: subject,
+          htmlBody: personalizedHtml,
+          name: CONFIG.REPORT.SENDER_NAME || CONFIG.REPORT.COMPANY_NAME
+        });
+        successCount++;
+      } catch (emailError) {
+        failCount++;
+        errorMessages.push(activeRecipients[r].email + ": " + emailError.message);
+        Logger.log("Failed to send to " + activeRecipients[r].email + ": " + emailError.message);
+      }
+    }
+    
+    // Log report
+    var deliveryTime = new Date().getTime() - startTime;
+    var logRow = logSheet.getLastRow() + 1;
+    logSheet.getRange(logRow, 1).setValue(reportId);
+    logSheet.getRange(logRow, 2).setValue(reportDate);
+    logSheet.getRange(logRow, 3).setValue(successCount + " of " + (successCount + failCount));
+    logSheet.getRange(logRow, 4).setValue(failCount === 0 ? "Sent" : (failCount < activeRecipients.length ? "Partial" : "Failed"));
+    logSheet.getRange(logRow, 5).setValue(activeSources.map(function(s) { return s.sheetName; }).join(", "));
+    logSheet.getRange(logRow, 6).setValue("Yes");
+    logSheet.getRange(logRow, 7).setValue(errorMessages.length > 0 ? errorMessages.join("; ") : "None");
+    logSheet.getRange(logRow, 8).setValue(deliveryTime);
+    logSheet.getRange(logRow, 9).setValue(subject);
+    
+    SpreadsheetApp.getUi().alert("✅ Weekly Report Sent!", "Report ID: " + reportId + "\nRecipients: " + successCount + " successful, " + failCount + " failed\nDelivery time: " + deliveryTime + "ms", SpreadsheetApp.getUi().ButtonSet.OK);
+    
+  } catch (error) {
+    handleError("sendWeeklyReport", error);
+    SpreadsheetApp.getUi().alert("Error sending report: " + error.message);
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// REPORT CONTENT GENERATORS
+// ═══════════════════════════════════════════════════════════════════════════════
+
+function generateExecutiveSummary(ss, sources) {
+  try {
+    var summary = '<div class="success-box"><h3>📋 Executive Summary</h3><p>This weekly report covers ' + sources.length + ' data sources.</p><ul>';
+    for (var i = 0; i < sources.length; i++) {
+      var sheet = ss.getSheetByName(sources[i].sheetName);
+      if (sheet) {
+        var lastRow = sheet.getLastRow();
+        summary += '<li><strong>' + sources[i].sectionTitle + '</strong>: ' + (lastRow - 1) + ' records analyzed</li>';
+      }
+    }
+    summary += '</ul></div>';
+    return summary;
+  } catch (error) { return '<p>Executive summary unavailable.</p>'; }
+}
+
+function generateKeyMetrics(ss, sources) {
+  try {
+    var metrics = '<h2>🎯 Key Metrics</h2><div style="display:flex;flex-wrap:wrap;gap:10px;">';
+    for (var i = 0; i < sources.length; i++) {
+      var sheet = ss.getSheetByName(sources[i].sheetName);
+      if (sheet && sources[i].metrics[0]) {
+        var lastRow = sheet.getLastRow();
+        var lastCol = sheet.getLastColumn();
+        var headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
+        var metricCol = -1;
+        for (var h = 0; h < headers.length; h++) {
+          if (headers[h] === sources[i].metrics[0]) { metricCol = h + 1; break; }
+        }
+        if (metricCol > 0 && lastRow > 1) {
+          var values = sheet.getRange(2, metricCol, lastRow - 1, 1).getValues();
+          var total = 0;
+          var count = 0;
+          for (var v = 0; v < values.length; v++) {
+            if (typeof values[v][0] === 'number') { total += values[v][0]; count++; }
+          }
+          var avg = count > 0 ? (total / count).toFixed(2) : 0;
+          metrics += '<div class="metric-card"><div class="metric-value">' + total.toLocaleString() + '</div><div class="metric-label">' + sources[i].metrics[0] + '</div></div>';
+        }
+      }
+    }
+    metrics += '</div>';
+    return metrics;
+  } catch (error) { return '<p>Key metrics unavailable.</p>'; }
+}
+
+function generateChartsHtml(ss, sources) {
+  try {
+    var chartsHtml = '<h2>📊 Charts</h2>';
+    for (var i = 0; i < sources.length; i++) {
+      if (sources[i].includeChart) {
+        var sheet = ss.getSheetByName(sources[i].sheetName);
+        if (sheet) {
+          var charts = sheet.getCharts();
+          if (charts.length > 0) {
+            var chartBlob = charts[0].getAs('image/png');
+            var chartData = Utilities.base64Encode(chartBlob.getBytes());
+            chartsHtml += '<h3>' + sources[i].sectionTitle + '</h3>';
+            chartsHtml += '<img src="data:image/png;base64,' + chartData + '" style="max-width:100%;height:auto;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,0.1);"/>';
+          }
+        }
+      }
+    }
+    return chartsHtml;
+  } catch (error) { return '<p>Charts unavailable.</p>'; }
+}
+
+function generateDetailedBreakdown(ss, sources) {
+  try {
+    var breakdown = '<h2>📋 Detailed Breakdown</h2>';
+    for (var i = 0; i < sources.length; i++) {
+      var sheet = ss.getSheetByName(sources[i].sheetName);
+      if (sheet) {
+        var lastRow = sheet.getLastRow();
+        var lastCol = sheet.getLastColumn();
+        if (lastRow > 1) {
+          breakdown += '<h3>' + sources[i].sectionTitle + '</h3>';
+          breakdown += '<table><tr>';
+          var headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
+          for (var h = 0; h < headers.length; h++) {
+            breakdown += '<th>' + headers[h] + '</th>';
+          }
+          breakdown += '</tr>';
+          
+          var data = sheet.getRange(2, 1, Math.min(lastRow - 1, 10), lastCol).getValues();
+          for (var r = 0; r < data.length; r++) {
+            breakdown += '<tr>';
+            for (var c = 0; c < data[r].length; c++) {
+              breakdown += '<td>' + data[r][c] + '</td>';
+            }
+            breakdown += '</tr>';
+          }
+          breakdown += '</table>';
+          if (lastRow > 11) breakdown += '<p><em>... and ' + (lastRow - 11) + ' more rows</em></p>';
+        }
+      }
+    }
+    return breakdown;
+  } catch (error) { return '<p>Detailed breakdown unavailable.</p>'; }
+}
+
+function generateAlerts(ss, sources) {
+  try {
+    var alerts = [];
+    for (var i = 0; i < sources.length; i++) {
+      var sheet = ss.getSheetByName(sources[i].sheetName);
+      if (sheet) {
+        var lastRow = sheet.getLastRow();
+        var lastCol = sheet.getLastColumn();
+        var headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
+        
+        // Check revenue threshold
+        var revenueCol = -1;
+        for (var h = 0; h < headers.length; h++) {
+          if (headers[h].toString().toLowerCase().indexOf('revenue') > -1) { revenueCol = h + 1; break; }
+        }
+        if (revenueCol > 0 && lastRow > 1) {
+          var revenueData = sheet.getRange(2, revenueCol, lastRow - 1, 1).getValues();
+          var totalRevenue = 0;
+          for (var v = 0; v < revenueData.length; v++) {
+            if (typeof revenueData[v][0] === 'number') totalRevenue += revenueData[v][0];
+          }
+          if (totalRevenue < CONFIG.ALERTS.MIN_REVENUE) {
+            alerts.push('⚠️ <strong>Revenue Alert:</strong> Total revenue (' + totalRevenue.toLocaleString() + ') is below threshold (' + CONFIG.ALERTS.MIN_REVENUE.toLocaleString() + ')');
+          }
+        }
+        
+        // Check CSAT threshold
+        var csatCol = -1;
+        for (var h2 = 0; h2 < headers.length; h2++) {
+          if (headers[h2].toString().toLowerCase().indexOf('csat') > -1) { csatCol = h2 + 1; break; }
+        }
+        if (csatCol > 0 && lastRow > 1) {
+          var csatData = sheet.getRange(2, csatCol, lastRow - 1, 1).getValues();
+          var totalCsat = 0;
+          var csatCount = 0;
+          for (var v2 = 0; v2 < csatData.length; v2++) {
+            if (typeof csatData[v2][0] === 'number') { totalCsat += csatData[v2][0]; csatCount++; }
+          }
+          var avgCsat = csatCount > 0 ? totalCsat / csatCount : 0;
+          if (avgCsat < CONFIG.ALERTS.MIN_CSAT) {
+            alerts.push('⚠️ <strong>CSAT Alert:</strong> Average CSAT (' + avgCsat.toFixed(2) + ') is below threshold (' + CONFIG.ALERTS.MIN_CSAT + ')');
+          }
+        }
+      }
+    }
+    
+    if (alerts.length === 0) return '<div class="success-box"><h3>✅ All Clear</h3><p>No threshold alerts triggered this week.</p></div>';
+    return '<div class="alert-box"><h3>🚨 Alerts</h3><ul>' + alerts.map(function(a) { return '<li>' + a + '</li>'; }).join('') + '</ul></div>';
+  } catch (error) { return '<p>Alert check unavailable.</p>'; }
+}
+
+function generateActionItems(ss, sources) {
+  try {
+    return '<h2>✅ Action Items</h2><ul><li>Review flagged alerts above</li><li>Follow up on overdue items</li><li>Schedule team meeting to discuss weekly performance</li><li>Update forecasts based on this week\'s data</li></ul>';
+  } catch (error) { return '<p>Action items unavailable.</p>'; }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// SCHEDULING & MENU
+// ═══════════════════════════════════════════════════════════════════════════════
+
+function scheduleWeeklyReport() {
+  try {
+    // Remove existing triggers
+    var triggers = ScriptApp.getProjectTriggers();
+    for (var i = 0; i < triggers.length; i++) {
+      if (triggers[i].getHandlerFunction() === "sendWeeklyReport") {
+        ScriptApp.deleteTrigger(triggers[i]);
+      }
+    }
+    
+    // Create new weekly trigger
+    ScriptApp.newTrigger("sendWeeklyReport")
+      .timeBased()
+      .everyWeeks(1)
+      .onWeekDay(CONFIG.REPORT.SCHEDULE_DAY)
+      .atHour(CONFIG.REPORT.SCHEDULE_HOUR)
+      .nearMinute(CONFIG.REPORT.SCHEDULE_MINUTE)
+      .create();
+    
+    SpreadsheetApp.getUi().alert("✅ Weekly Report Scheduled!", "Reports will be sent every Friday at " + CONFIG.REPORT.SCHEDULE_HOUR + ":" + String(CONFIG.REPORT.SCHEDULE_MINUTE).padStart(2, '0'), SpreadsheetApp.getUi().ButtonSet.OK);
+  } catch (error) {
+    handleError("scheduleWeeklyReport", error);
+    SpreadsheetApp.getUi().alert("Error scheduling report: " + error.message);
+  }
+}
+
+function sendTestReport() {
+  try {
+    var ui = SpreadsheetApp.getUi();
+    var response = ui.alert("Send Test Report?", "This will send a test report to all active recipients. Continue?", ui.ButtonSet.YES_NO);
+    if (response !== ui.Button.YES) return;
+    sendWeeklyReport();
+  } catch (error) {
+    handleError("sendTestReport", error);
+  }
+}
+
+function removeSchedule() {
+  try {
+    var triggers = ScriptApp.getProjectTriggers();
+    var removed = 0;
+    for (var i = 0; i < triggers.length; i++) {
+      if (triggers[i].getHandlerFunction() === "sendWeeklyReport") {
+        ScriptApp.deleteTrigger(triggers[i]);
+        removed++;
+      }
+    }
+    SpreadsheetApp.getUi().alert("✅ Schedule Removed", "Removed " + removed + " scheduled trigger(s).", SpreadsheetApp.getUi().ButtonSet.OK);
+  } catch (error) {
+    handleError("removeSchedule", error);
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// UTILITY FUNCTIONS
+// ═══════════════════════════════════════════════════════════════════════════════
+
+function getWeekNumber(date) {
+  var d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+  var dayNum = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+  var yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+  return Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
+}
+
+function getOrCreateSpreadsheet() {
+  try {
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    if (ss) return ss;
+  } catch (e) {
+    try { return SpreadsheetApp.create("Weekly Report Mailer"); } catch (e2) { return null; }
+  }
+  return null;
+}
+
+function getOrCreateSheet(ss, name, clearIfExists) {
+  if (!ss) return null;
+  try {
+    var sheet = ss.getSheetByName(name);
+    if (sheet) { if (clearIfExists) sheet.clear(); return sheet; }
+  } catch (e) {}
+  try { return ss.insertSheet(name); } catch (e2) {
+    try {
+      var sheets = ss.getSheets();
+      if (sheets.length > 0) {
+        var lastSheet = sheets[sheets.length - 1];
+        lastSheet.setName(name);
+        if (clearIfExists) lastSheet.clear();
+        return lastSheet;
+      }
+    } catch (e3) { return null; }
+  }
+  return null;
+}
+
+function formatHeaderRow(sheet, row, numCols, color) {
+  try {
+    if (!sheet || row < 1 || numCols < 1) return;
+    var range = sheet.getRange(row, 1, 1, numCols);
+    range.setBackground(color).setFontColor("#FFFFFF").setFontWeight("bold").setHorizontalAlignment("center");
+  } catch (e) { Logger.log("formatHeaderRow error: " + e); }
+}
+
+function applyAlternatingRows(sheet, numCols) {
+  try {
+    if (!sheet) return;
+    var range = sheet.getRange(2, 1, 1000, numCols);
+    var banding = SpreadsheetApp.newBanding().setRange(range).setHeaderRowColor("#FFFFFF").setFirstRowColor("#FFFFFF").setSecondRowColor("#F8F9FA").setFooterRowColor(null).build();
+    sheet.getRange(2, 1, 1000, numCols).applyBanding(banding);
+  } catch (e) { Logger.log("Alternating rows error: " + e); }
+}
+
+function applyGlobalFormatting(ss) {
+  try {
+    if (!ss) return;
+    var sheets = ss.getSheets();
+    for (var i = 0; i < sheets.length; i++) {
+      var sheet = sheets[i];
+      sheet.getRange(1, 1, sheet.getMaxRows(), sheet.getMaxColumns()).setFontFamily("Roboto").setFontSize(10);
+      sheet.autoResizeRows(1, sheet.getMaxRows());
+    }
+  } catch (e) { Logger.log("Global formatting error: " + e); }
+}
+
+function handleError(functionName, error) {
+  var message = "ERROR in " + functionName + ": " + error.message + "\nStack: " + error.stack;
+  Logger.log(message);
+  try {
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    if (ss) {
+      var errorSheet = ss.getSheetByName("🐛 Errors");
+      if (!errorSheet) {
+        errorSheet = ss.insertSheet("🐛 Errors");
+        errorSheet.getRange(1, 1).setValue("Timestamp");
+        errorSheet.getRange(1, 2).setValue("Function");
+        errorSheet.getRange(1, 3).setValue("Error");
+        errorSheet.getRange(1, 1, 1, 3).setFontWeight("bold").setBackground("#EA4335").setFontColor("#FFFFFF");
+      }
+      var nextRow = errorSheet.getLastRow() + 1;
+      errorSheet.getRange(nextRow, 1).setValue(new Date());
+      errorSheet.getRange(nextRow, 2).setValue(functionName);
+      errorSheet.getRange(nextRow, 3).setValue(error.message);
+    }
+  } catch (e) { Logger.log("CRITICAL: Error logging failed: " + e); }
+}
+
+function createReportMenu() {
+  try {
+    SpreadsheetApp.getUi()
+      .createMenu("📧 Report")
+      .addItem("📤 Send Test Report", "sendTestReport")
+      .addItem("📅 Schedule Weekly Report", "scheduleWeeklyReport")
+      .addItem("🛑 Remove Schedule", "removeSchedule")
+      .addSeparator()
+      .addItem("🔄 Refresh Analytics", "refreshReportAnalytics")
+      .addToUi();
+  } catch (e) { Logger.log("Menu creation error: " + e); }
+}
+
+function refreshReportAnalytics() {
+  try {
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var sheet = ss.getSheetByName("📈 Analytics");
+    if (!sheet) { SpreadsheetApp.getUi().alert("Analytics sheet not found!"); return; }
+    var temp = sheet.getRange(1, 1).getValue();
+    sheet.getRange(1, 1).setValue(temp + " ");
+    sheet.getRange(1, 1).setValue(temp);
+    SpreadsheetApp.getUi().alert("✅ Analytics refreshed!");
+  } catch (error) { handleError("refreshReportAnalytics", error); }
+}
+
+function onOpen() {
+  createReportMenu();
+}
+'''
+
+with open('/mnt/agents/output/Rank10_WeeklyReportMailer.gs', 'w') as f:
+    f.write(code)
+
+print(f"✅ Rank 10 code saved! Size: {len(code)} chars, {code.count(chr(10))} lines")
